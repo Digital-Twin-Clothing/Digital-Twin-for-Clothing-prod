@@ -1,0 +1,98 @@
+# Prod pipeline: checks only, no deployment (prod's cloud deployment is not set up yet).
+#   Pull request into main (a promotion from dev): typecheck, unit tests, production
+#   build, Python tests, fit verification, and a build of both container images.
+#   Merge into main: the same checks again on the merged code.
+# This workflow has no cloud credentials and cannot deploy or push images anywhere.
+# Dev's own deploy pipelines (app.yml, worker.yml) are deliberately not copied here.
+name: Prod checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prod-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web app (typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests with coverage
+        run: npm test
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e 'const t=require("./coverage/coverage-summary.json").total; console.log(`Lines ${t.lines.pct}% | Statements ${t.statements.pct}% | Branches ${t.branches.pct}% | Functions ${t.functions.pct}%`)' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Production build
+        run: npm run build
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+
+  python:
+    name: Python tests (worker and try-on service)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tryon-service/requirements.txt
+          python -m pip install pytest httpx pillow python-multipart
+
+      - name: Avatar worker API tests (model stubbed, no GPU)
+        run: python -m pytest ml1/tests -q
+
+      - name: Try-on service tests
+        working-directory: tryon-service
+        run: python -m pytest tests -q
+
+      - name: Fit verification (same as dev's pipeline)
+        working-directory: tryon-service
+        run: python tests/run_verification.py
+
+  images:
+    name: Container images build (not pushed)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Build web image
+        run: docker build --build-arg COMMIT_SHA=${{ github.sha }} -t qa/web:${{ github.sha }} .
+
+      - name: Build try-on image
+        run: docker build -f tryon-service/Dockerfile -t qa/tryon:${{ github.sha }} .

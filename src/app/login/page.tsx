@@ -1,12 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { GoogleButton } from "@/components/ui/GoogleButton";
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   const router = useRouter();
+  const params = useSearchParams();
+  const notice = params.get("verified")
+    ? "Email verified. You can sign in now."
+    : params.get("error") === "AccessDenied"
+      ? "Google sign-in was refused because Google has not verified that email address."
+      : params.get("verify_error")
+      ? "That verification link is invalid or expired. Sign up again to get a new one."
+      : "";
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -26,10 +43,14 @@ export default function LoginPage() {
         redirect: false,
       });
 
-      if (result?.error) {
+      if (result?.code === "email_not_verified") {
+        setError("Please verify your email first. Check your inbox for the link.");
+      } else if (result?.error) {
         setError("Invalid email or password");
       } else {
-        router.push("/");
+        // Go back to the page the visitor asked for, but only to a path on this site.
+        const wanted = new URLSearchParams(window.location.search).get("callbackUrl") ?? "";
+        router.push(wanted.startsWith("/") && !wanted.startsWith("//") && !wanted.startsWith("/\\") ? wanted : "/");
         router.refresh();
       }
     } catch (err) {
@@ -98,6 +119,11 @@ export default function LoginPage() {
             </div>
 
             {/* Error Message */}
+            {notice && !error && (
+              <div className="bg-bg border border-line text-ink px-4 py-3 rounded-lg text-sm">
+                {notice}
+              </div>
+            )}
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm">
                 {error}
@@ -122,33 +148,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-line"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-card text-mute">or</span>
-            </div>
-          </div>
-
-          {/* Social Login Buttons (Optional - uncomment when configured) */}
-          {/* <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => signIn("google")}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-line rounded-lg hover:bg-bg transition-colors"
-            >
-              <span className="text-ink">Continue with Google</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => signIn("github")}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-line rounded-lg hover:bg-bg transition-colors"
-            >
-              <span className="text-ink">Continue with GitHub</span>
-            </button>
-          </div> */}
+          <GoogleButton />
 
           {/* Sign Up Link */}
           <div className="mt-6 text-center text-sm">
