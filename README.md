@@ -4,6 +4,10 @@
 
 This is the **prod** repository. Its `main` branch holds code that QA has tested and signed off. Code is never written here: it is promoted from the [QA repository](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-qa), which gets it from the [dev repository](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev).
 
+**Live site (dev environment):** https://digitaltwinforclothing-878155745446.us-east4.run.app
+
+Prod has no hosting yet, so this is the running copy of the same code in the dev cloud project. Use this address, not another Cloud Run address, because sign-in only works on it. `https://digitaltwinforclothing-878155745446.us-east4.run.app/api/health` shows which commit is running.
+
 ## Contents
 
 1. [Current release](#current-release)
@@ -28,7 +32,7 @@ This is the **prod** repository. Its `main` branch holds code that QA has tested
 | QA decision | **Go with conditions**. 47 of 51 test cases pass, 4 are partly tested (the try-on view in the browser), 0 fail. The one High defect (account deletion leaving data behind) is verified fixed. |
 | Open items | Three deferred defects (DEF-02, DEF-03, DEF-10) and a smoke test on prod before tagging v1.0.0. Details are in the QA repository's test summary report. |
 | Checks | The **Prod checks** pipeline (`.github/workflows/prod.yml`) runs typecheck, unit tests, production build, Python tests, fit verification and container image builds. It has no cloud credentials and deploys nothing. |
-| Deployment | Not set up yet. The prod cloud project has no billing linked, so merging here publishes the code only. |
+| Deployment | Not set up yet. The prod cloud project has no billing linked, so merging here publishes the code only. The live site above is the dev copy. |
 
 ## What the app does
 
@@ -152,7 +156,7 @@ The try-on service has its own `tryon-service/Dockerfile`, and the worker has `m
 
 | Environment | Project ID | Repository | State |
 |---|---|---|---|
-| dev | `digital-twin-clothing` | [Digital-Twin-for-Clothing-dev](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev) | Running on Google Cloud; deployed on every merge to `main` |
+| dev | `digital-twin-clothing` | [Digital-Twin-for-Clothing-dev](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev) | Running at the live site link above; deployed on every merge to `main` |
 | qa | `digital-twin-clothing-qa` | [Digital-Twin-for-Clothing-qa](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-qa) | Code and test documents; no cloud deployment |
 | prod | `digital-twin-clothing-prod` | this repository | Code only; no cloud deployment yet |
 
