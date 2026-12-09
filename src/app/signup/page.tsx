@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { GoogleButton } from "@/components/ui/GoogleButton";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -15,6 +16,8 @@ export default function SignupPage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [devVerificationUrl, setDevVerificationUrl] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,25 +58,44 @@ export default function SignupPage() {
         return;
       }
 
-      // Auto sign in after successful signup
-      const result = await signIn("credentials", {
-        email: formData.email,
-        password: formData.password,
-        redirect: false,
-      });
-
-      if (result?.error) {
-        setError("Account created but failed to sign in. Please try logging in.");
-      } else {
-        router.push("/");
-        router.refresh();
-      }
+      setDevVerificationUrl(typeof data.devVerificationUrl === "string" ? data.devVerificationUrl : null);
+      setSent(true);
     } catch (err) {
       setError("An error occurred. Please try again.");
     } finally {
       setLoading(false);
     }
   };
+
+  if (sent) {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md text-center">
+          <h1 className="text-3xl font-serif text-ink mb-3">Check your email</h1>
+          <p className="text-mute text-sm mb-6">
+            We sent a verification link to <span className="text-ink">{formData.email}</span>.
+            Click it to activate your account, then sign in.
+          </p>
+          {devVerificationUrl && (
+            <div className="mb-6 rounded-xl border border-line bg-card p-4 text-left text-xs text-mute">
+              <p className="font-medium text-ink mb-2">
+                Local dev mode (no RESEND_API_KEY configured)
+              </p>
+              <a
+                href={devVerificationUrl}
+                className="inline-block rounded-full bg-ink px-4 py-2 text-xs font-medium text-bg hover:opacity-90"
+              >
+                Verify my account now →
+              </a>
+            </div>
+          )}
+          <Link href="/login" className="text-ink underline underline-offset-4">
+            Go to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-bg flex items-center justify-center px-4 py-12">
@@ -204,33 +226,7 @@ export default function SignupPage() {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative my-8">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-line"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-card text-mute">or</span>
-            </div>
-          </div>
-
-          {/* Social Signup Buttons (Optional - uncomment when configured) */}
-          {/* <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => signIn("google")}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-line rounded-lg hover:bg-bg transition-colors"
-            >
-              <span className="text-ink">Continue with Google</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => signIn("github")}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-line rounded-lg hover:bg-bg transition-colors"
-            >
-              <span className="text-ink">Continue with GitHub</span>
-            </button>
-          </div> */}
+          <GoogleButton />
 
           {/* Login Link */}
           <div className="mt-6 text-center text-sm">

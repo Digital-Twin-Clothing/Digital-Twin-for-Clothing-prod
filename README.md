@@ -1,54 +1,69 @@
-# Digital Twins
+# Digital Twin for Clothing: Prod
 
-**Digital Twins** is an interactive 3D virtual fitting room for the web. Users create a personalized 3D avatar from four photos (front, back, side and T-pose side), then try on digital garments in a 360° viewer. The app checks how each garment fits their body and recommends a size before they buy.
+**Digital Twins** is a 3D virtual fitting room for the web. Shoppers make a 3D body from four photos, try clothes on it in a 3D viewer and get a size recommendation before they buy.
 
-The goal is to take the guesswork out of online clothes shopping. Instead of relying on generic size charts, shoppers see clothes on a body that matches their real proportions and get a fit assessment for each region (chest, waist, hips and so on).
+This is the **prod** repository. Its `main` branch holds code that QA has tested and signed off. Code is never written here: it is promoted from the [QA repository](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-qa), which gets it from the [dev repository](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev).
 
-## Features
+## Current release
 
-- **Avatar from 4 photos.** Guided photo capture with pose checks on the device, so bad photos are caught before upload.
-- **3D body reconstruction.** A parametric SMPL-X body model is fitted to the photos and scaled to the user's real height, producing an avatar and body measurements.
-- **Virtual try-on.** Rigged 3D garments are bound to the avatar's skeleton and shown in an interactive 360° viewer.
-- **Fit assessment and size prediction.** Avatar measurements are compared against each garment's size chart to show where it's tight, good or loose, plus a recommended size.
-- **Privacy first.** Photos are stored privately and users can delete their photos and avatar at any time.
-
-## How it works
-
-1. **Capture.** The user takes or uploads four photos. MediaPipe checks the pose and framing in the browser.
-2. **Detect.** Pose landmarks and a body mask are extracted from each photo.
-3. **Reconstruct.** A GPU job fits an SMPL-X body to all four views and exports the avatar (GLB) and its measurements.
-4. **Try on.** Garments created and rigged in Blender are loaded onto the avatar using Linear Blend Skinning, with collision correction.
-5. **Fit.** The app compares body measurements against garment size charts and recommends the best size.
-
-## Tech stack
-
-| Layer | Technologies |
+| Item | Value |
 |---|---|
-| Frontend | Next.js, TypeScript, Tailwind CSS, React Three Fiber / Three.js |
-| Backend | Python, FastAPI |
-| Infrastructure | Modal (GPU inference), Supabase (auth, database, file storage) |
-| Computer vision & ML | OpenCV, MediaPipe (pose detection, background segmentation), SMPL-X, PyTorch |
-| 3D garment pipeline | Blender, GLB/glTF, Linear Blend Skinning, collision correction |
+| Promoted from | QA `main`, commit `97647f8` (8 Dec 2026). This is dev `main` `571bc34` plus the QA documents. |
+| QA decision | **Go with conditions**. 47 of 51 test cases pass, 4 are partly tested (the try-on view in the browser), 0 fail. The one High defect (account deletion leaving data behind) is verified fixed. |
+| Open items | Three deferred defects (DEF-02, DEF-03, DEF-10); a smoke test on prod before tagging v1.0.0. Details in the QA repository's test summary report. |
+| Checks | The **Prod checks** pipeline (`.github/workflows/prod.yml`) runs typecheck, unit tests, production build, Python tests, fit verification and container image builds. It has no cloud credentials and deploys nothing. |
+| Deployment | Not set up yet. The prod cloud project has no billing linked, so merging here publishes the code only. |
 
-## Docker deployment
+## What it does
 
-The repository includes a root-level `Dockerfile` for building the Next.js app as a production container. Next.js standalone output keeps the runtime image smaller. Build from the repository root so Docker can find the `Dockerfile` and `package-lock.json`:
+- **3D body from four photos.** Front, back, left and right photos are checked in the browser, then a GPU worker fits an SMPL-X body to them, scales it to the person's height and measures it. A build takes about 10 seconds on the GPU worker.
+- **Try on.** Clothes are shown on the person's own 3D body in an interactive viewer.
+- **Size recommendation.** Body measurements are compared with each item's size chart, and the app says which size fits, or that the size is not available.
+- **Shop and bag.** Products from outside shops can be added to a bag; Checkout opens the shop that sells the item.
+- **Privacy.** Photos are stored privately. Deleting an account removes the person's photos, 3D body, measurements and record.
+
+## How it is built
+
+| Part | Technologies |
+|---|---|
+| Web app (`src/`) | Next.js, TypeScript, Tailwind CSS, Three.js |
+| Try-on service (`tryon-service/`) | Python, FastAPI |
+| Avatar worker (`ml1/`) | Python, FastAPI, PyTorch, CameraHMR, SMPL-X |
+| Hosting (dev) | Google Cloud: Cloud Run, Compute Engine GPU VM, Cloud Storage, Datastore, Secret Manager, Artifact Registry |
+
+The avatar worker's design, speed settings and deployment are in [ml1/README.md](ml1/README.md) and the [handoff document](docs/AVATAR_WORKER_HANDOFF.md).
+
+## Environments
+
+| Environment | Project ID | Repository | State |
+|---|---|---|---|
+| dev | `digital-twin-clothing` | [Digital-Twin-for-Clothing-dev](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev) | Running, deployed on every merge to `main` |
+| qa | `digital-twin-clothing-qa` | [Digital-Twin-for-Clothing-qa](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-qa) | Code and test documents; no cloud deployment |
+| prod | `digital-twin-clothing-prod` | this repository | Code only; no cloud deployment yet |
+
+`main` here is protected: changes arrive only through pull requests that pass the pipeline and have an approval from another member.
+
+## Run it locally
+
+You need Node 22 or newer and Python 3.9 or newer. From the repository root:
 
 ```sh
-docker build -t digital-twins-web .
+bash scripts/setup-local.sh   # once: creates .env.local, installs the web and Python dependencies
+bash scripts/dev.sh           # starts the try-on service (:8000) and the web app (:3000)
 ```
 
-Run the container locally on port 8080. Set a unique `AUTH_SECRET`; do not commit secrets to the repository.
+Open http://localhost:3000. With no other settings, accounts and photos are kept in `.local-data/` (no Google Cloud needed) and the sign-up verification link is printed in the terminal. Everything works except building a new 3D body from photos, which needs the worker in [ml1/README.md](ml1/README.md). Its model files are licensed for non-commercial research only, are never in git or an image, and must not be shared.
 
-```sh
-docker run --rm -p 8080:8080 \
-	-e PORT=8080 \
-	-e AUTH_SECRET="$(openssl rand -base64 32)" \
-	digital-twins-web
-```
+Tests: `npm test` (web) and `cd tryon-service && python -m pytest tests` (try-on service).
 
-For Google Cloud Build, use the repository root (`.`) as the build context and the root-level `Dockerfile`. When deploying to Cloud Run, provide `AUTH_SECRET` as a runtime environment variable or Secret Manager secret. Cloud Run sets `PORT` for the container automatically.
+Never commit secrets.
 
-## Purpose
+## Team
 
-This repo is our production codebase (finalised changes are pushed here to be deployed). 
+| Name | GitHub | Role |
+|---|---|---|
+| Kritika Pant | [pkritika](https://github.com/pkritika) | Project management, dev work |
+| Bijay Pandey | [bijay299](https://github.com/bijay299) | Project management, dev work |
+| Prashant Timalsina | [tprashant-21](https://github.com/tprashant-21) | CI/CD, cloud setup, DevOps |
+| Niya Traynham | [niyaTraynhamn](https://github.com/niyaTraynhamn) | CI/CD, cloud setup, DevOps; prod environment setup |
+| Basanta Baral | [basanta2029](https://github.com/basanta2029) | CI/CD, cloud setup, DevOps; QA environment setup; documentation |
