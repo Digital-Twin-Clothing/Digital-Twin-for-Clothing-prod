@@ -10,9 +10,9 @@ This is the **prod** repository. Its `main` branch holds code that QA has tested
 |---|---|
 | Promoted from | QA `main`, commit `97647f8` (8 Dec 2026). This is dev `main` `571bc34` plus the QA documents. |
 | QA decision | **Go with conditions**. 47 of 51 test cases pass, 4 are partly tested (the try-on view in the browser), 0 fail. The one High defect (account deletion leaving data behind) is verified fixed. |
-| Open items | Three deferred defects (DEF-02, DEF-03, DEF-10); a smoke test on prod before tagging v1.0.0. Details in the QA repository's test summary report. |
+| Open items | Three deferred defects (DEF-02, DEF-03, DEF-10). Details in the QA repository's test summary report. The prod smoke test passed on 8 Dec 2026. |
 | Checks | The **Prod checks** pipeline (`.github/workflows/prod.yml`) runs typecheck, unit tests, production build, Python tests, fit verification and container image builds. It has no cloud credentials and deploys nothing. |
-| Deployment | Not set up yet. The prod cloud project has no billing linked, so merging here publishes the code only. |
+| Deployment | Live at https://digital-twin-for-clothing-prod-git-878155745446.europe-west1.run.app (health check: `/api/health`). Built by Cloud Build from this repository's `main` at `f12ac5e` and released as [v1.0.0](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-prod/releases/tag/v1.0.0). It runs on Cloud Run in the dev Google Cloud project; see the release notes for the known limitations. |
 
 ## What it does
 
@@ -39,7 +39,7 @@ The avatar worker's design, speed settings and deployment are in [ml1/README.md]
 |---|---|---|---|
 | dev | `digital-twin-clothing` | [Digital-Twin-for-Clothing-dev](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-dev) | Running, deployed on every merge to `main` |
 | qa | `digital-twin-clothing-qa` | [Digital-Twin-for-Clothing-qa](https://github.com/Digital-Twin-Clothing/Digital-Twin-for-Clothing-qa) | Code and test documents; no cloud deployment |
-| prod | `digital-twin-clothing-prod` | this repository | Code only; no cloud deployment yet |
+| prod | `digital-twin-clothing` (Cloud Run service `digital-twin-for-clothing-prod-git`, europe-west1) | this repository | Live: https://digital-twin-for-clothing-prod-git-878155745446.europe-west1.run.app |
 
 `main` here is protected: changes arrive only through pull requests that pass the pipeline and have an approval from another member.
 
